@@ -141,19 +141,10 @@ extern mulle_thread_mutex_t   CGLayoutContextFreeTypeLock;
 }
 
 
-- (void) useFont:(CGFont *) font
-{
-   char     *face;
-
-   // TODO: maybe boobytrappe mvgFontFace to make it unusable as one must
-   //       use [font nameUTF8String] to get the proper string...
-   assert( self->_defaultFontName);
-
-   face = [font nameUTF8String];
-   face = face ? face : self->_defaultFontName;
-
-   nvgFontFace( _fontContext, face);
-   _hasLoadedFont = YES;
-}
+//
+// -useFont: is implemented in CGLayoutContext (MulleCG), going through the
+// font function table. A NanoVG specific version here would shadow it for
+// every backend that happens to be linked together with MulleCGNanovg.
+//
 
 @end

@@ -38,6 +38,9 @@
 // nanovg backend vtable. Each entry wraps the corresponding mvg* inline
 #import "import-private.h"
 #include "nanowrap-private.h"
+
+#include <stdlib.h>
+#include <string.h>
 // by casting void *vg to NVGcontext *.
 //
 #include "CGPath+nanovg.h"
@@ -75,6 +78,9 @@ static void        _deleteImage( void *vg, CGTextureID img)                     
 static void        _scissor( void *vg, CGRect r)                                                        { mvgScissor( VG, r); }
 static void        _intersectScissor( void *vg, CGRect r)                                               { mvgIntersectScissor( VG, r); }
 static void        _resetScissor( void *vg)                                                             { mvgResetScissor( VG); }
+
+static void        _clip( void *vg)                                                                     { mvgClipPath( VG); }
+static void        _resetClip( void *vg)                                                                { mvgResetClipPath( VG); }
 
 static void        _shapeAntiAlias( void *vg, BOOL e)                                                   { mvgShapeAntiAlias( VG, e); }
 static void        _bezierTessellation( void *vg, CGTessellation m)                                     { mvgBezierTessellation( VG, m); }
@@ -115,6 +121,176 @@ static void   _setFillRadialGradient( void *vg, CACircle ci, CGColor oc, CGFloat
 static void   _setStrokeRadialGradient( void *vg, CACircle ci, CGColor oc, CGFloat ir, CGColor ic)      { mvgStrokePaint( VG, mvgRadialGradient( VG, ci, oc, ir, ic)); }
 static void   _setFillImagePattern( void *vg, CGTextureID t, CGRect r, CARotation rot, CGFloat a)       { mvgFillPaint( VG, mvgImagePattern( VG, t, r, rot, a)); }
 static void   _setStrokeImagePattern( void *vg, CGTextureID t, CGRect r, CARotation rot, CGFloat a)     { mvgStrokePaint( VG, mvgImagePattern( VG, t, r, rot, a)); }
+
+//
+// Multi stop gradients
+//
+// The stops are baked into a small 1D texture once and cached by content, so
+// repeated fills and animations do not upload a texture per draw call. The
+// cache is bounded and evicts the least recently used entry, deleting its
+// texture.
+//
+#define LUT_WIDTH        256
+#define LUT_CACHE_SIZE   16
+
+struct lut_cache_entry
+{
+   void         *vg;
+   int          image;
+   NSUInteger   count;
+   CGColor      *colors;
+   CGFloat      *locations;
+   unsigned int used;
+};
+
+static struct lut_cache_entry   s_lut_cache[ LUT_CACHE_SIZE];
+static unsigned int             s_lut_clock;
+
+
+static int   lut_cache_lookup( void *vg, CGColor *colors, CGFloat *locations, NSUInteger count)
+{
+   struct lut_cache_entry   *entry;
+   int                      i;
+
+   for( i = 0; i < LUT_CACHE_SIZE; i++)
+   {
+      entry = &s_lut_cache[ i];
+      if( ! entry->image || entry->vg != vg || entry->count != count)
+         continue;
+      if( memcmp( entry->colors, colors, count * sizeof( CGColor)))
+         continue;
+      if( memcmp( entry->locations, locations, count * sizeof( CGFloat)))
+         continue;
+      entry->used = ++s_lut_clock;
+      return( entry->image);
+   }
+   return( 0);
+}
+
+
+static void   lut_cache_drop( struct lut_cache_entry *entry, void *vg)
+{
+   // the context may be gone already, then its textures are gone with it
+   if( entry->image && entry->vg == vg)
+      nvgDeleteImage( (NVGcontext *) entry->vg, entry->image);
+
+   free( entry->colors);
+   free( entry->locations);
+
+   entry->vg        = NULL;
+   entry->image     = 0;
+   entry->count     = 0;
+   entry->colors    = NULL;
+   entry->locations = NULL;
+   entry->used      = 0;
+}
+
+
+static void   lut_cache_store( void *vg, int image, CGColor *colors, CGFloat *locations, NSUInteger count)
+{
+   struct lut_cache_entry   *entry;
+   struct lut_cache_entry   *victim;
+   CGColor                  *copy_colors;
+   CGFloat                  *copy_locations;
+   int                      i;
+
+   victim = NULL;
+   for( i = 0; i < LUT_CACHE_SIZE; i++)
+   {
+      entry = &s_lut_cache[ i];
+      if( ! entry->image)
+      {
+         victim = entry;
+         break;
+      }
+      if( ! victim || entry->used < victim->used)
+         victim = entry;
+   }
+
+   if( ! victim)
+   {
+      nvgDeleteImage( (NVGcontext *) vg, image);
+      return;
+   }
+
+   copy_colors    = malloc( count * sizeof( CGColor));
+   copy_locations = malloc( count * sizeof( CGFloat));
+   if( ! copy_colors || ! copy_locations)
+   {
+      free( copy_colors);
+      free( copy_locations);
+      nvgDeleteImage( (NVGcontext *) vg, image);
+      return;
+   }
+
+   lut_cache_drop( victim, vg);
+
+   memcpy( copy_colors, colors, count * sizeof( CGColor));
+   memcpy( copy_locations, locations, count * sizeof( CGFloat));
+
+   victim->vg        = vg;
+   victim->image     = image;
+   victim->count     = count;
+   victim->colors    = copy_colors;
+   victim->locations = copy_locations;
+   victim->used      = ++s_lut_clock;
+}
+
+
+static int   lut_image( void *vg, CGColor *colors, CGFloat *locations, NSUInteger count)
+{
+   NVGcolor   *nvg_colors;
+   int        image;
+   NSUInteger i;
+
+   image = lut_cache_lookup( vg, colors, locations, count);
+   if( image)
+      return( image);
+
+   nvg_colors = malloc( count * sizeof( NVGcolor));
+   if( ! nvg_colors)
+      return( 0);
+
+   for( i = 0; i < count; i++)
+      nvg_colors[ i] = CGColorToNVGColor( colors[ i]);
+
+   image = nvgCreateGradientLUT( (NVGcontext *) vg, nvg_colors,
+                                 locations, (int) count, LUT_WIDTH);
+   free( nvg_colors);
+
+   if( ! image)
+      return( 0);
+
+   lut_cache_store( vg, image, colors, locations, count);
+   return( image);
+}
+
+
+static void   _setFillLinearGradientStops( void *vg, CGPoint s, CGPoint e,
+                                           CGColor *colors, CGFloat *locations, NSUInteger count)
+{
+   int   lut;
+
+   lut = lut_image( vg, colors, locations, count);
+   if( ! lut)
+      return;
+
+   mvgFillPaint( VG, mvgLinearGradientLUT( VG, s, e, (CGTextureID) lut));
+}
+
+
+static void   _setStrokeLinearGradientStops( void *vg, CGPoint s, CGPoint e,
+                                             CGColor *colors, CGFloat *locations, NSUInteger count)
+{
+   int   lut;
+
+   lut = lut_image( vg, colors, locations, count);
+   if( ! lut)
+      return;
+
+   mvgStrokePaint( VG, mvgLinearGradientLUT( VG, s, e, (CGTextureID) lut));
+}
+
 
 static CGFontID    _createFont( void *vg, char *name, char *file)                                       { return mvgCreateFont( VG, name, file); }
 static CGFontID    _createFontMem( void *vg, char *name, void *d, size_t len, BOOL free)                { return mvgCreateFontMem( VG, name, d, len, free); }
@@ -255,6 +431,8 @@ CGFunctionTable   CGNanoVGFunctionTable =
    .scissor                       = _scissor,
    .intersectScissor              = _intersectScissor,
    .resetScissor                  = _resetScissor,
+   .clip                          = _clip,
+   .resetClip                     = _resetClip,
 
    .shapeAntiAlias                = _shapeAntiAlias,
    .bezierTessellation            = _bezierTessellation,
@@ -289,6 +467,8 @@ CGFunctionTable   CGNanoVGFunctionTable =
 
    .setFillLinearGradient         = _setFillLinearGradient,
    .setStrokeLinearGradient       = _setStrokeLinearGradient,
+   .setFillLinearGradientStops    = _setFillLinearGradientStops,
+   .setStrokeLinearGradientStops  = _setStrokeLinearGradientStops,
    .setFillBoxGradient            = _setFillBoxGradient,
    .setStrokeBoxGradient          = _setStrokeBoxGradient,
    .setFillRadialGradient         = _setFillRadialGradient,

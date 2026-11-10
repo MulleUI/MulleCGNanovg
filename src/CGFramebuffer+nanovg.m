@@ -173,14 +173,28 @@
 }
 
 
-// hacky shit
+// Saves the caller's frame and starts a clean one for the layer, so that
+// drawing into the layer can not damage the outer state stack. Popped by
+// _didEndFBRender: below.
 - (void) _didBeginFBRenderWithBitmapSize:(CGPixelSize) bitmapSize
                         devicePixelRatio:(CGFloat) ratio
 {
    struct NVGcontext   *vg;
 
    vg = CGContextGetNVGContext( _context);
-   nvgBeginFrame( vg, bitmapSize.width, bitmapSize.height, ratio);
+   nvgPush( vg, bitmapSize.width, bitmapSize.height, ratio);
+}
+
+
+// Runs after _endFBRender: flushed the layer, rebound the previous framebuffer
+// and called changeRender: (which resets the state of the frame that is
+// current at that moment, i.e. the layer's). Only then is the caller's frame
+// reinstated.
+- (void) _didEndFBRender:(struct CGFramebufferRenderInfo *) memo
+{
+   MULLE_C_UNUSED( memo);
+
+   nvgPop( CGContextGetNVGContext( _context));
 }
 
 @end

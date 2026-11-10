@@ -616,6 +616,25 @@ static inline NVGpaint   mvgLinearGradient( NVGcontext *vg,
                                   CGColorToNVGColor( endColor)));
 }
 
+// Creates and returns a linear gradient, whose colors are sampled from a 1D
+// LUT image, created by nvgCreateGradientLUT. Parameters (start, end) specify
+// the coordinates of the gradient like mvgLinearGradient does.
+//
+static inline NVGpaint   mvgLinearGradientLUT( NVGcontext *vg,
+                                               CGPoint start,
+                                               CGPoint end,
+                                               CGTextureID lut)
+{
+   assert( lut != CGTextureIDInvalid);
+
+   return( nvgLinearGradientLUT( vg, start.x,
+                                     start.y,
+                                     end.x,
+                                     end.y,
+                                     (int) lut));
+}
+
+
 //
 // Creates and returns a box gradient. Box gradient is a feathered rounded
 // rectangle, it is useful for rendering drop shadows or highlights for boxes.
@@ -731,6 +750,21 @@ static inline void   mvgIntersectScissor( NVGcontext *vg, CGRect rect)
 static inline void   mvgResetScissor( NVGcontext *vg)
 {
    nvgResetScissor( vg);
+}
+
+
+// Clips subsequent drawing to the current path. The path is rendered without
+// anti aliasing into a mask texture, so the clip can be any shape.
+static inline void   mvgClipPath( NVGcontext *vg)
+{
+   nvgClipPath( vg);
+}
+
+
+// Removes the path clip again.
+static inline void   mvgResetClipPath( NVGcontext *vg)
+{
+   nvgResetClipPath( vg);
 }
 
 
