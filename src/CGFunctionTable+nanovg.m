@@ -300,6 +300,39 @@ static CGFontID    _addFallbackFont( void *vg, char *base, char *fb)            
 static void        _resetFallbackFontsId( void *vg, NSInteger base)                                     { mvgResetFallbackFontsId( VG, base); }
 static void        _resetFallbackFonts( void *vg, char *base)                                           { mvgResetFallbackFonts( VG, base); }
 
+static int         _setEmojiFont( void *vg, char *name, char *filename)
+{
+   CGFontID   fontID;
+
+   assert( name);
+   assert( filename);
+
+   fontID = mvgFindFont( VG, name);
+   if( fontID == CGFontIDInvalid)
+      fontID = mvgCreateFont( VG, name, filename);
+   if( fontID == CGFontIDInvalid)
+      return( 0);
+
+   return( mvgSetEmojiFontId( VG, fontID));
+}
+
+static int         _setEmojiFontMem( void *vg, char *name, void *data, size_t length)
+{
+   CGFontID   fontID;
+
+   assert( name);
+   assert( data);
+   assert( length);
+
+   fontID = mvgFindFont( VG, name);
+   if( fontID == CGFontIDInvalid)
+      fontID = mvgCreateFontMem( VG, name, data, length, NO);
+   if( fontID == CGFontIDInvalid)
+      return( 0);
+
+   return( mvgSetEmojiFontId( VG, fontID));
+}
+
 static CGFloat     _fontSize( void *vg, CGFloat s)                                                      { return mvgFontSize( VG, s); }
 static void        _fontBlur( void *vg, CGFloat b)                                                      { mvgFontBlur( VG, b); }
 static void        _textLetterSpacing( void *vg, CGFloat s)                                             { mvgTextLetterSpacing( VG, s); }
@@ -373,6 +406,8 @@ CGFontFunctionTable   CGNanoVGFontFunctionTable =
    .addFallbackFont               = _addFallbackFont,
    .resetFallbackFontsId          = _resetFallbackFontsId,
    .resetFallbackFonts            = _resetFallbackFonts,
+   .setEmojiFont                  = _setEmojiFont,
+   .setEmojiFontMem               = _setEmojiFontMem,
 
    .fontSize                      = _fontSize,
    .fontBlur                      = _fontBlur,

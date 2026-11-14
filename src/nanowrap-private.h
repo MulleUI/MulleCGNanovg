@@ -970,6 +970,15 @@ static inline CGFontID   mvgAddFallbackFont( NVGcontext *vg,
 }
 
 
+// Sets the color emoji font, making it the emoji fallback for all fonts.
+static inline int   mvgSetEmojiFontId( NVGcontext *vg, CGFontID fontID)
+{
+   assert( fontID != CGFontIDInvalid);
+
+   return( nvgSetEmojiFontId( vg, (int) fontID));
+}
+
+
 // Resets fallback fonts by handle.
 static inline void   mvgResetFallbackFontsId( NVGcontext *vg, NSInteger baseFont)
 {
