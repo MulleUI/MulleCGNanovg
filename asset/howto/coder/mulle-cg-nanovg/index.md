@@ -1,6 +1,8 @@
 <!-- keywords: mulle-cg-nanovg, nanovg, CGContext, CGLayoutContext, CGFramebuffer, CGPath -->
 # mulle-cg-nanovg
 
+NanoVG bridge: live CGContexts, font/layout backends, offscreen frames.
+
 Use this when you touch the NanoVG bridge itself: live render contexts, font/layout backend code, offscreen framebuffers, or the thin path/transform helpers in this repo.
 
 ## Understand first

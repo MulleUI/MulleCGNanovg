@@ -1,6 +1,8 @@
 <!-- keywords: tracing, backend, fonts, framebuffer, layout, glyphs, paths -->
 # mulle-cg-nanovg
 
+Verify NanoVG bridge with live context, offscreen frame, path round trip.
+
 Use this when user code already reproduces in the NanoVG bridge: live `CGContext` rendering, standalone `CGLayoutContext` text/layout, offscreen `CGFramebuffer` work, or the thin path/paint adapters in this repo.
 
 ## Understand first

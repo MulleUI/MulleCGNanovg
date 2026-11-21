@@ -1,6 +1,8 @@
 <!-- keywords: mulle-cg-nanovg, debugger, nanovg, CGContext, CGLayoutContext, CGFramebuffer, CGPath -->
 # mulle-cg-nanovg
 
+NanoVG output blank, clipped, or font-shifted? Check the bridge handoff.
+
 Use this when a crash, assert, or rendering mismatch lands in the NanoVG bridge: live `CGContext` rendering, standalone `CGLayoutContext` font/layout code, offscreen `CGFramebuffer` code, or the thin path/transform helpers in this repo.
 
 ## Understand first
