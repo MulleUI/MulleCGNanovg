@@ -217,13 +217,15 @@ Private header (not public API). Defines the **mvg*** inline functions that map 
 
 **Images:** `mvgCreateImage(vg, char*, NSUInteger)`, `mvgCreateImageMem`, `mvgCreateImageRGBA`, `mvgUpdateImage`, `mvgImageSize` returns `CGPixelSize`, `mvgDeleteImage`.
 
-**Paints:** `mvgLinearGradient(vg, CGPoint, CGColor, CGPoint, CGColor)`, `mvgBoxGradient(vg, CGRect, CGFloat, CGColor, CGFloat feather, CGColor)`, `mvgRadialGradient(vg, CACircle, CGColor outer, CGFloat innerRadius, CGColor inner)`, `mvgImagePattern`.
+**Paints:** `mvgLinearGradient(vg, CGPoint, CGColor, CGPoint, CGColor)`, `mvgLinearGradientLUT(vg, CGPoint, CGPoint, CGTextureID lut)`, `mvgBoxGradient(vg, CGRect, CGFloat, CGColor, CGFloat feather, CGColor)`, `mvgRadialGradient(vg, CACircle, CGColor outer, CGFloat innerRadius, CGColor inner)`, `mvgImagePattern`.
 
 **Scissor:** `mvgScissor(vg, CGRect)`, `mvgIntersectScissor`, `mvgResetScissor`.
 
+**Clip:** `mvgClipPath(vg)`, `mvgResetClipPath(vg)` — clip subsequent drawing to the current path.
+
 **Paths:** `mvgBeginPath`, `mvgMoveTo`, `mvgLineTo`, `mvgBezierTo`, `mvgQuadTo`, `mvgArcTo`, `mvgClosePath`, `mvgPathWinding(vg, CGPathFillStyle)`, `mvgArc(vg, CACircle, CAAngle, CARotation)`, `mvgRect(vg, CGRect)`, `mvgRoundedRect(vg, CGRect, CGFloat r)`, `mvgRoundedRectVarying(vg, CGRect, MulleCornerInsets)`, `mvgEllipse`, `mvgCircle`, `mvgFill`, `mvgStroke`.
 
-**Text/fonts:** `mvgCreateFont`, `mvgCreateFontMem`, `mvgFindFont`, `mvgAddFallbackFontId`/`mvgAddFallbackFont`, `mvgResetFallbackFontsId`/`mvgResetFallbackFonts`, `mvgFontSize(vg, CGFloat)` returns computed (rounded to 1/10) size, `mvgFontBlur`, `mvgTextLetterSpacing`, `mvgTextLineHeight`, `mvgTextAlign(vg, CGCombinedTextAlign)`, `mvgFontFaceId`/`mvgFontFace`, `mvgText(vg, CGPoint, char*, size_t)` returns `CGFloat`, `mvgTextBox`, `mvgClearType`, `mvgTextColor`, `mvgTextBackgroundColor`, `mvgTextBounds` returns `CGTextBoundsInfo`, `mvgTextVisualBounds` returns `CGRect`, `mvgTextBoxBounds`, `mvgTextGlyphPositions`, `mvgTextBreakLines`, `mvgCreateInternal`/`mvgDeleteInternal`.
+**Text/fonts:** `mvgCreateFont`, `mvgCreateFontMem`, `mvgFindFont`, `mvgAddFallbackFontId`/`mvgAddFallbackFont`, `mvgResetFallbackFontsId`/`mvgResetFallbackFonts`, `mvgSetEmojiFontId(vg, CGFontID)`, `mvgFontSize(vg, CGFloat)` returns computed (rounded to 1/10) size, `mvgFontBlur`, `mvgTextLetterSpacing`, `mvgTextLineHeight`, `mvgTextAlign(vg, CGCombinedTextAlign)`, `mvgFontFaceId`/`mvgFontFace`, `mvgText(vg, CGPoint, char*, size_t)` returns `CGFloat`, `mvgTextBox`, `mvgClearType`, `mvgTextColor`, `mvgTextBackgroundColor`, `mvgTextBounds` returns `CGTextBoundsInfo`, `mvgTextVisualBounds` returns `CGRect`, `mvgTextBoxBounds`, `mvgTextGlyphPositions`, `mvgTextBreakLines`, `mvgCreateInternal`/`mvgDeleteInternal`.
 
 **CGColor<->NVGcolor conversion (via `CGColor+NVGcolor-private.h`):**
 - `static inline NVGcolor CGColorToNVGColor(CGColor c)` — `memcpy`-based (both are `union { float rgba[4]; struct { float r,g,b,a; }; }`).
@@ -243,6 +245,8 @@ The `mulle-nanovg/` directory contains a fork of [NanoVG](https://github.com/mem
 - **Additional functions vs upstream nanovg:**
   - `nvgClearType` / `nvgTextColor` / `nvgTextBackgroundColor` — ClearType rendering.
   - `nvgChangeFrame` / `nvgFlushFrame` — partial frame management for FBO mixing.
+  - `nvgPush` / `nvgPop` — save the current frame and start a clean one for another render target (nesting limited by `NVG_MAX_FRAMES`); does not flush or prune the font atlas.
+  - `nvgCreateGradientLUT` / `nvgLinearGradientLUT` — multi-stop linear gradients sampled from a 1D LUT image.
   - `nvgPrecompilePath` / `nvgCopyPath` — precompile path tessellation in `NVG_PATH_CONTEXT` and copy to `NVG_FULL_CONTEXT`.
   - `nvgGetFontHandle` — access backing `FT_Face` or `stbtt_fontinfo`.
   - `nvgCreateImageTexture` / `nvgImageTextureInfo` / `nvgForgetImageTexture` — low-level texture handle sharing.
@@ -251,6 +255,7 @@ The `mulle-nanovg/` directory contains a fork of [NanoVG](https://github.com/mem
   - `nvgTextMetricsWithGap` — includes line gap parameter.
   - `nvgAttributedText` — per-run color/font/size via `NVGtextAttribute` structs.
   - `nvgGetScissor` / `nvgSetScissor` — scissor introspection.
+  - `nvgClipPath` / `nvgResetClipPath` — clip subsequent drawing to an arbitrary path via a non-antialiased mask texture.
   - `nvgBezierTessellation` — switch between subdivision and AFD tessellation.
   - `nvgTrace` / `nvgTraceName` / `nvgTraceComment` — command tracing for debugging.
   - `nvgCreateFontAtIndex` / `nvgCreateFontMemAtIndex` — load specific face from TTC.
