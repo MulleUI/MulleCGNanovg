@@ -6,7 +6,6 @@
       language="c";
       dialect="objc";
       name="MulleCGNanovg";
-      version="0.2.0";
       user="MulleUI";
       repo="MulleCGNanovg";
       homepage="https://github.com/MulleUI/MulleCGNanovg";
