@@ -1,6 +1,11 @@
 ## 0.2.0
 
 
+
+
+
+
+
 feature: add path clipping, gradient LUTs and emoji font selection
 
 * mvgClipPath / mvgResetClipPath clip subsequent drawing to the current path
